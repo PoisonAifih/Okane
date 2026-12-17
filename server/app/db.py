@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     payment_method TEXT NOT NULL DEFAULT '',
     cycle          TEXT NOT NULL,      -- monthly | yearly
     start_date     TEXT NOT NULL,      -- YYYY-MM-DD; repeats on this day (and month, if yearly)
+    cancelled_on   TEXT,               -- YYYY-MM-DD; NULL = active, no dues after this date
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -67,6 +68,9 @@ def init() -> None:
                            ("due_date", "TEXT")]:
             if name not in cols:
                 conn.execute(f"ALTER TABLE transactions ADD COLUMN {name} {decl}")
+        sub_cols = {r["name"] for r in conn.execute("PRAGMA table_info(subscriptions)")}
+        if "cancelled_on" not in sub_cols:
+            conn.execute("ALTER TABLE subscriptions ADD COLUMN cancelled_on TEXT")
         # one expense per subscription payment, so marking twice can't double count
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS tx_subscription_due ON transactions (subscription_id, due_date)")
         conn.execute("UPDATE transactions SET payment_method = 'bank' WHERE payment_method = 'bca'")

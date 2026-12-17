@@ -369,6 +369,10 @@ class PayIn(BaseModel):
     transaction_id: int | None = None
 
 
+class CancelIn(BaseModel):
+    cancelled_on: date | None = None  # defaults to today
+
+
 def get_sub(conn, sub_id: int):
     row = conn.execute("SELECT * FROM subscriptions WHERE id = ?", (sub_id,)).fetchone()
     if row is None:
@@ -383,7 +387,10 @@ def due_in_month(sub, year: int, month: int) -> date | None:
     if sub["cycle"] == "yearly" and month != start.month:
         return None
     # a bill on the 31st falls on the last day of shorter months
-    return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
+    due = date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
+    if sub["cancelled_on"] and due > date.fromisoformat(sub["cancelled_on"]):
+        return None
+    return due
 
 
 @app.get("/subscriptions", dependencies=[Depends(require_token)])
@@ -427,6 +434,26 @@ def delete_subscription(sub_id: int):
         get_sub(conn, sub_id)
         conn.execute("DELETE FROM subscriptions WHERE id = ?", (sub_id,))
     return {"deleted": sub_id}
+
+
+@app.post("/subscriptions/{sub_id}/cancel", dependencies=[Depends(require_token)])
+def cancel_subscription(sub_id: int, body: CancelIn = CancelIn()):
+    cancelled_on = body.cancelled_on or date.today()
+    with db.connect() as conn:
+        sub = get_sub(conn, sub_id)
+        if cancelled_on < date.fromisoformat(sub["start_date"]):
+            raise HTTPException(422, "Cancel date can't be before the start date.")
+        conn.execute("UPDATE subscriptions SET cancelled_on = ? WHERE id = ?",
+                     (cancelled_on.isoformat(), sub_id))
+        return dict(get_sub(conn, sub_id))
+
+
+@app.post("/subscriptions/{sub_id}/resume", dependencies=[Depends(require_token)])
+def resume_subscription(sub_id: int):
+    with db.connect() as conn:
+        get_sub(conn, sub_id)
+        conn.execute("UPDATE subscriptions SET cancelled_on = NULL WHERE id = ?", (sub_id,))
+        return dict(get_sub(conn, sub_id))
 
 
 @app.get("/subscriptions/due", dependencies=[Depends(require_token)])
