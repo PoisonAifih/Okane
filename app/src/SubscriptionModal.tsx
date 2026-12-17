@@ -51,6 +51,13 @@ export function SubscriptionModal({ api, categories, sub, onClose, onSaved }: {
       () => run(() => api.removeSubscription(sub!.id)));
   }
 
+  function confirmCancel() {
+    confirmDestructive(`Cancel ${sub!.name}? No more reminders after today. Past payments stay.`, 'Cancel subscription',
+      () => run(() => api.cancelSubscription(sub!.id)));
+  }
+
+  const cancelled = !!sub?.cancelled_on;
+
   return (
     <Modal animationType="slide" onRequestClose={onClose}>
       <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
@@ -95,9 +102,27 @@ export function SubscriptionModal({ api, categories, sub, onClose, onSaved }: {
           ))}
         </View>
 
+        {cancelled && (
+          <Text style={s.hint}>Cancelled on {sub!.cancelled_on}. No reminders after that.</Text>
+        )}
+
+        {sub && (
+          <View style={[s.row, { marginTop: 8 }]}>
+            {cancelled ? (
+              <Pressable style={[s.button, s.buttonGhost, { flex: 1 }]} onPress={() => run(() => api.resumeSubscription(sub.id))} disabled={busy}>
+                <Text style={s.buttonGhostText}>Resume</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={[s.button, s.buttonGhost, { flex: 1 }]} onPress={confirmCancel} disabled={busy}>
+                <Text style={[s.buttonGhostText, { color: colors.danger }]}>Cancel subscription</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+
         <View style={s.row}>
           <Pressable style={[s.button, s.buttonGhost]} onPress={onClose} disabled={busy}>
-            <Text style={s.buttonGhostText}>Cancel</Text>
+            <Text style={s.buttonGhostText}>Close</Text>
           </Pressable>
           {sub && (
             <Pressable style={[s.button, s.buttonGhost]} onPress={confirmDelete} disabled={busy}>

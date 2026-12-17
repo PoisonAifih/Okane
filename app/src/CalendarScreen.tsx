@@ -50,6 +50,8 @@ export function CalendarScreen({ api, onBack }: { api: Api; onBack: () => void }
   const spent = dues.filter((d) => d.transaction_id).reduce((a, d) => a + d.subscription.amount, 0);
   const pending = dues.filter((d) => !d.transaction_id).reduce((a, d) => a + d.subscription.amount, 0);
   const shown = day ? byDay[day] ?? [] : dues;
+  const activeSubs = subs.filter((sub) => !sub.cancelled_on);
+  const cancelledSubs = subs.filter((sub) => sub.cancelled_on);
 
   async function toggle(d: Due) {
     const key = `${d.subscription.id}:${d.due_date}`;
@@ -164,7 +166,7 @@ export function CalendarScreen({ api, onBack }: { api: Api; onBack: () => void }
 
         <Text style={[s.label, { marginTop: 16 }]}>all subscriptions</Text>
         {subs.length === 0 && !loading && <Text style={s.hint}>add your first one below ✿</Text>}
-        {subs.map((sub) => (
+        {activeSubs.map((sub) => (
           <Pressable key={sub.id} style={s.card} onPress={() => setEditing(sub)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
               <Text style={[s.money, { flex: 1 }]} numberOfLines={1}>{sub.name}</Text>
@@ -176,6 +178,25 @@ export function CalendarScreen({ api, onBack }: { api: Api; onBack: () => void }
             </Text>
           </Pressable>
         ))}
+        {cancelledSubs.length > 0 && (
+          <>
+            <Text style={[s.label, { marginTop: 8 }]}>cancelled</Text>
+            {cancelledSubs.map((sub) => (
+              <Pressable key={sub.id} style={[s.card, { opacity: 0.55 }]} onPress={() => setEditing(sub)}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={[s.money, { flex: 1 }]} numberOfLines={1}>{sub.name}</Text>
+                  <Text style={[s.money, { color: colors.red }]}>{money(sub.amount)}</Text>
+                </View>
+                <Text style={s.hint} numberOfLines={1}>
+                  {[sub.cycle === 'monthly' ? `monthly on the ${Number(sub.start_date.slice(8, 10))}` : `yearly on ${sub.start_date.slice(5)}`,
+                    sub.category, paymentLabel(sub.payment_method),
+                    `cancelled ${Number(sub.cancelled_on!.slice(8, 10))} ${monthName(sub.cancelled_on!.slice(0, 7)).split(' ')[0]}`,
+                  ].filter(Boolean).join(' · ')}
+                </Text>
+              </Pressable>
+            ))}
+          </>
+        )}
       </ScrollView>
 
       <View style={[s.row, { position: 'absolute', left: 16, right: 16, bottom: 32, maxWidth: 528, marginHorizontal: 'auto' }]}>

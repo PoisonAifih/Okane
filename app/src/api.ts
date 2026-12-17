@@ -43,6 +43,7 @@ export type Subscription = {
   payment_method: PaymentMethod;
   cycle: Cycle;
   start_date: string; // YYYY-MM-DD
+  cancelled_on: string | null;
 };
 
 export type SubscriptionDraft = Pick<Subscription, 'name' | 'amount' | 'category' | 'payment_method' | 'cycle' | 'start_date'>;
@@ -239,6 +240,18 @@ export class Api {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ due_date: dueDate, transaction_id: transactionId }),
     });
+  }
+
+  cancelSubscription(id: number, cancelledOn?: string) {
+    return this.req<Subscription>(`/subscriptions/${id}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cancelledOn ? { cancelled_on: cancelledOn } : {}),
+    });
+  }
+
+  resumeSubscription(id: number) {
+    return this.req<Subscription>(`/subscriptions/${id}/resume`, { method: 'POST' });
   }
 
   imageSource(id: number) {
